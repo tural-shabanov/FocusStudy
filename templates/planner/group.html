@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% block title %}Группа · FocusStudy{% endblock %}
+{% block content %}
+{% if not group %}
+  <div class="page-head"><h1>Группа</h1></div>
+  <div class="empty">Вы пока не состоите в группе.</div>
+{% else %}
+<div class="page-head">
+  <div><div class="hello">Участников: {{ members|length }}</div><h1>{{ group }}</h1></div>
+  {% if can_manage %}
+  <div class="actions" style="align-items:center">
+    <span class="chip" style="font-size:15px;padding:8px 14px">Код для вступления: <b>{{ group.join_code }}</b></span>
+    <form method="post" action="{% url 'planner:group_new_code' %}">{% csrf_token %}<button class="btn ghost small">Новый код</button></form>
+  </div>
+  {% endif %}
+</div>
+
+<h2>Участники</h2>
+<div style="margin-top:12px">
+{% for m in members %}
+  <div class="item">
+    <span class="avatar" style="background:var(--violet-t);flex:none">{{ m.user.first_name|first|upper }}{{ m.user.last_name|first|upper }}</span>
+    <div class="main"><span class="title">{{ m.user.get_full_name|default:m.user.username }}</span>
+      <div class="meta"><span>{{ m.get_role_display }}</span>{% if m.user == user %}<span class="chip">это вы</span>{% endif %}</div></div>
+    {% if can_manage and m.user != user %}
+    <form method="post" action="{% url 'planner:group_remove_member' m.pk %}" onsubmit="return confirm('Исключить {{ m.user.get_full_name|default:m.user.username|escapejs }} из группы?')">{% csrf_token %}
+      <button class="btn ghost small">Исключить</button></form>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+
+<div class="section">
+  <div class="section-head"><h2>Предметы</h2>{% if can_manage %}<a class="btn lime small" href="{% url 'planner:subject_create' %}">+ Предмет</a>{% endif %}</div>
+  <div style="margin-top:12px">
+  {% for s in subjects %}
+    <div class="item"><i class="dot" style="background:{{ s.color }};width:16px;height:16px"></i>
+      <div class="main"><span class="title">{{ s.name }}</span>
+        <div class="meta">{% if s.teacher %}<span>Преподаватель: {{ s.teacher.get_full_name|default:s.teacher.username }}</span>{% endif %}<span>Дедлайнов: {{ s.n }}</span></div></div>
+      {% if can_manage %}<a class="btn ghost small" href="{% url 'planner:subject_delete' s.pk %}">Удалить</a>{% endif %}
+    </div>
+  {% empty %}<div class="empty">Предметов пока нет.</div>{% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

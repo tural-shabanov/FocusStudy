@@ -1,0 +1,70 @@
+{% extends 'base.html' %}{% load tz planner_extras %}{% block title %}{{ d.title }} · FocusStudy{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'planner:deadline_list' %}">← Дедлайны группы</a>
+<div class="hero">
+  <div class="meta"><span class="subj"><i class="dot" style="background:{{ d.subject.color }}"></i>{{ d.subject.name }}</span><span class="chip">{{ d.get_kind_display }}</span><span>Приоритет: {{ d.get_priority_display|lower }}</span></div>
+  <h1>{{ d.title }}</h1>
+  <div class="due">Срок: {{ d.due_at|localtime|date:"j E Y, H:i" }} · <span class="{% if d.is_overdue %}flag{% endif %}">{{ d.due_at|rel }}</span></div>
+</div>
+{% if d.description %}<div class="desc">{{ d.description }}</div>{% endif %}
+<div class="meta" style="margin:0 0 18px">Опубликовал: {{ d.created_by.get_full_name|default:d.created_by.username }} · группа {{ d.group }}</div>
+<div class="actions">
+  {% if can_mark %}
+  <form method="post" action="{% url 'planner:deadline_toggle' d.pk %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    {% if is_done %}<button class="btn ghost">Снять отметку о сдаче</button>{% else %}<button class="btn">Отметить сданным</button>{% endif %}
+  </form>
+  {% endif %}
+  {% if can_edit %}
+  <a class="btn ghost" href="{% url 'planner:deadline_update' d.pk %}">Изменить</a>
+  <a class="btn ghost" style="color:var(--coral)" href="{% url 'planner:deadline_delete' d.pk %}">Удалить</a>
+  {% endif %}
+</div>
+<div class="section">
+  <h2>Файлы</h2>
+  {% if attachments %}
+  <div class="files">
+    {% for a in attachments %}
+    <div class="file"><span class="ext">{{ a.original_name|slice:"-4:"|cut:"." }}</span>
+      <a class="fname" href="{% url 'planner:attachment_download' a.pk %}">{{ a.original_name }}</a>
+      <span class="meta" style="margin:0">{{ a.size|filesizeformat }}</span>
+      {% if can_edit %}<form method="post" action="{% url 'planner:attachment_delete' a.pk %}" class="inline">{% csrf_token %}<button class="btn ghost small">Удалить</button></form>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% elif not can_edit %}<p class="meta" style="display:block">Файлов нет.</p>{% endif %}
+  {% if can_edit %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'planner:attachment_upload' d.pk %}" class="upload">{% csrf_token %}
+    {{ attachment_form.file }}<button class="btn small">Прикрепить</button>
+  </form>
+  <span class="helptext">{{ attachment_form.file.help_text }}</span>
+  {% endif %}
+</div>
+
+{% if members is not None %}
+<h2 style="margin-top:34px">Кто сдал: {{ done_count }} из {{ members|length }}</h2>
+<table><tr><th>Студент</th><th>Статус</th></tr>
+{% for m in members %}<tr><td>{{ m.p.user.get_full_name|default:m.p.user.username }}{% if m.p.role == 'headman' %} <span class="chip">староста</span>{% endif %}</td>
+<td>{% if m.c %}<span class="ok">Сдано</span> {{ m.c.done_at|localtime|date:"j E, H:i" }}{% if not m.c.on_time %} <span class="flag">с опозданием</span>{% endif %}{% else %}<span style="color:var(--muted)">Не сдано</span>{% endif %}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<div class="section" id="comments">
+  <h2>Вопросы{% if comments %} · {{ comments|length }}{% endif %}</h2>
+  <div style="margin-top:12px">
+  {% for c in comments %}
+    <div class="comment">
+      <div class="cmeta"><b style="color:var(--ink)">{{ c.author.get_full_name|default:c.author.username }}</b>
+        {% if c.author.profile.role != 'student' %}<span class="chip">{{ c.author.profile.get_role_display|lower }}</span>{% endif %}
+        <span>{{ c.created_at|localtime|date:"j E, H:i" }}</span>
+        {% if c.author == user or can_edit %}<form method="post" action="{% url 'planner:comment_delete' c.pk %}" class="inline" style="margin-left:auto">{% csrf_token %}<button class="linkbtn" style="color:var(--muted)">удалить</button></form>{% endif %}
+      </div>
+      <div class="ctext">{{ c.text }}</div>
+    </div>
+  {% empty %}<p class="meta" style="display:block">Вопросов пока нет.</p>{% endfor %}
+  </div>
+  <form method="post" action="{% url 'planner:comment_add' d.pk %}" class="comment-form" style="max-width:640px;margin-top:10px">{% csrf_token %}
+    {{ comment_form.text }}<button class="btn small">Отправить</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}Предметы · FocusStudy{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="hello">{{ user.profile.group|default:"" }}</div><h1>Предметы</h1></div>
+  {% if can_manage %}<a class="btn lime" href="{% url 'planner:subject_create' %}">+ Предмет</a>{% endif %}
+</div>
+{% for s in subjects %}
+  <div class="item"><i class="dot" style="background:{{ s.color }};width:16px;height:16px"></i>
+    <div class="main"><span class="title">{{ s.name }}</span>
+      <div class="meta">{% if s.teacher %}<span>Преподаватель: {{ s.teacher.get_full_name|default:s.teacher.username }}</span>{% endif %}<span>Дедлайнов: {{ s.deadlines.count }}</span></div></div>
+    {% if can_manage %}<a class="btn ghost small" href="{% url 'planner:subject_delete' s.pk %}">Удалить</a>{% endif %}
+  </div>
+{% empty %}<div class="empty">Предметов пока нет.</div>{% endfor %}
+{% endblock %}

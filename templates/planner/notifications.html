@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% load tz %}{% block title %}Уведомления · FocusStudy{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Уведомления</h1>
+  {% if unread_count %}<form method="post" action="{% url 'planner:notification_read_all' %}">{% csrf_token %}<button class="btn ghost">Прочитать все</button></form>{% endif %}
+</div>
+{% for n in items %}
+  <a class="item notif{% if n.is_read %} read{% endif %}" href="{% url 'planner:notification_open' n.pk %}">
+    <span class="ndot"></span>
+    <div class="main"><div class="ntext">{{ n.text }}</div><small>{{ n.created_at|localtime|date:"j E, H:i" }}</small></div>
+  </a>
+{% empty %}<div class="empty">Тишина. Новых уведомлений нет.</div>{% endfor %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}FocusStudy{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+{% if user.is_authenticated %}
+<header class="top"><div class="wrap">
+  <a class="logo" href="{% url 'planner:dashboard' %}">Focus<span>Study</span></a>
+  {% with n=request.resolver_match.url_name %}
+  <nav class="nav">
+    <a href="{% url 'planner:dashboard' %}" class="{% if n == 'dashboard' %}on{% endif %}">Главная</a>
+    <a href="{% url 'planner:deadline_list' %}" class="{% if 'deadline' in n %}on{% endif %}">Дедлайны</a>
+    <a href="{% url 'planner:calendar' %}" class="{% if n == 'calendar' %}on{% endif %}">Календарь</a>
+    <a href="{% url 'planner:task_list' %}" class="{% if 'task' in n %}on{% endif %}">Мои задачи</a>
+    <a href="{% url 'planner:group' %}" class="{% if n == 'group' or 'subject' in n %}on{% endif %}">Группа</a>
+    {% if user.profile.can_publish %}<a href="{% url 'planner:stats' %}" class="{% if n == 'stats' %}on{% endif %}">Статистика</a>{% endif %}
+  </nav>
+  {% endwith %}
+  <a class="bell" href="{% url 'planner:notification_list' %}" aria-label="Уведомления{% if unread_count %}: {{ unread_count }} новых{% endif %}">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9Zm-4.3 13a2 2 0 0 1-3.4 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {% if unread_count %}<span class="bell-count">{{ unread_count }}</span>{% endif %}
+  </a>
+  <div class="who">
+    <a class="avatar" href="{% url 'accounts:profile' %}" title="{{ user.get_full_name|default:user.username }} · {{ user.profile.get_role_display }}{% if user.profile.group %} · {{ user.profile.group }}{% endif %}">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</a>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="linkbtn">Выйти</button></form>
+  </div>
+</div></header>
+{% endif %}
+<main class="wrap">
+  {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<script src="{% static 'js/charts.js' %}" defer></script>
+</body>
+</html>

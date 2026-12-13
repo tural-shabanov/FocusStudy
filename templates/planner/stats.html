@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% load tz %}{% block title %}Статистика · FocusStudy{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="hello">Только для старосты и преподавателя</div><h1>Статистика сдачи</h1></div></div>
+<section class="panel bars" data-bars="bars-data">
+  <header class="bars-head">
+    <div class="bars-title"><h2>Сдачи по дням</h2><p>{{ period|capfirst }}, все студенты</p></div>
+    <div class="bars-tabs" role="tablist">
+      <button type="button" role="tab" data-key="ontime" data-active="true" aria-selected="true"><span>Вовремя</span><b>{{ totals.ontime }}</b></button>
+      <button type="button" role="tab" data-key="late" data-active="false" aria-selected="false"><span>С опозданием</span><b>{{ totals.late }}</b></button>
+    </div>
+  </header>
+  <div class="bars-body">
+    <div class="bars-legend"><i></i><span>Вовремя, сдачи</span></div>
+    <div class="bars-chart"></div>
+  </div>
+</section>
+{{ bars|json_script:"bars-data" }}
+
+<h2 class="section">По дедлайнам</h2>
+<table>
+  <tr><th>Дедлайн</th><th>Срок</th><th>Сдали</th><th>С опозданием</th></tr>
+  {% for r in rows %}
+  <tr><td><a href="{% url 'planner:deadline_detail' r.d.pk %}">{{ r.d.title }}</a><div class="meta"><span class="subj"><i class="dot" style="background:{{ r.d.subject.color }}"></i>{{ r.d.subject.name }}</span></div></td>
+    <td>{{ r.d.due_at|localtime|date:"j E, H:i" }}</td>
+    <td><b>{{ r.pct }}%</b> <span class="meta" style="display:inline">({{ r.done }} из {{ r.members }})</span>
+      <div class="pbar"><i style="width:{{ r.pct }}%"></i></div></td>
+    <td>{% if r.late %}<span class="flag">{{ r.late }}</span>{% else %}0{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4">Дедлайнов пока нет.</td></tr>{% endfor %}
+</table>
+<h2 class="section">По студентам</h2>
+<table>
+  <tr><th>Студент</th><th>Сдано</th><th>С опозданием</th><th>Пропущено</th></tr>
+  {% for r in people %}
+  <tr><td>{{ r.p.user.get_full_name|default:r.p.user.username }}</td><td>{{ r.done }}</td>
+    <td>{% if r.late %}<span class="flag">{{ r.late }}</span>{% else %}0{% endif %}</td>
+    <td>{% if r.missed %}<span class="flag">{{ r.missed }}</span>{% else %}0{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4">Студентов пока нет.</td></tr>{% endfor %}
+</table>
+{% endblock %}

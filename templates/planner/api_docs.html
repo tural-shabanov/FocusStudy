@@ -1,0 +1,104 @@
+{% extends 'base.html' %}{% block title %}API · FocusStudy{% endblock %}
+{% block content %}
+{% if not user.is_authenticated %}<p class="meta" style="display:block;margin-bottom:18px"><a href="{% url 'accounts:login' %}">← Вход в кабинет</a></p>{% endif %}
+<div class="page-head"><div>
+  <div class="hello">Для мобильного приложения FocusStudy</div>
+  <h1>REST API</h1>
+</div></div>
+
+<div class="api-intro panel">
+  <p>Сервер отдаёт данные в формате JSON. Через этот API мобильное приложение получает дедлайны группы, отмечает сдачу, задаёт вопросы и читает уведомления. Права те же, что и в кабинете: студент видит только свою группу, менять дедлайны могут староста и преподаватель предмета.</p>
+  <p>Адреса ниже даны от корня сервера, например <code>http://127.0.0.1:8000/api/me/</code>. Если открыть <a href="/api/">/api/</a> после входа в кабинет, DRF покажет те же адреса в браузере.</p>
+</div>
+
+<h2 class="section">Как подключиться</h2>
+<div class="api-steps">
+  <div class="panel api-step">
+    <span class="api-num">1</span>
+    <h3>Получить токен</h3>
+    <p>Логин и пароль те же, что для входа в кабинет.</p>
+<pre class="code">POST /api/token/
+Content-Type: application/json
+
+{"username": "student", "password": "••••••••"}</pre>
+<pre class="code">200 OK
+{"token": "9944b09199c62bcf9418ad84…"}</pre>
+  </div>
+  <div class="panel api-step">
+    <span class="api-num">2</span>
+    <h3>Передавать токен в каждом запросе</h3>
+    <p>Без токена сервер ответит 401.</p>
+<pre class="code">GET /api/me/
+Authorization: Token 9944b09199c6…</pre>
+<pre class="code">200 OK
+{
+  "id": 2,
+  "username": "student",
+  "full_name": "Студент Демо",
+  "role": "student",
+  "group": "ВТиПО-24-2",
+  "can_publish": false
+}</pre>
+  </div>
+</div>
+
+<h2 class="section">Адреса</h2>
+<table class="api-table">
+  <tr><th>Запрос</th><th>Что делает</th><th>Кто может</th></tr>
+  <tr><td><code>GET /api/me/</code></td><td>Текущий пользователь, его роль и группа</td><td>все</td></tr>
+  <tr><td><code>GET /api/deadlines/</code></td><td>Дедлайны своей группы. Параметры: <code>q</code> поиск, <code>subject</code> предмет, <code>upcoming=1</code> только будущие</td><td>все</td></tr>
+  <tr><td><code>GET /api/deadlines/&lt;id&gt;/</code></td><td>Один дедлайн с файлами</td><td>все</td></tr>
+  <tr><td><code>POST /api/deadlines/</code></td><td>Новый дедлайн, группа получает уведомление</td><td>староста, преподаватель</td></tr>
+  <tr><td><code>PATCH /api/deadlines/&lt;id&gt;/</code></td><td>Изменить дедлайн; если поменялись срок или название, группа получает уведомление</td><td>староста, преподаватель предмета</td></tr>
+  <tr><td><code>DELETE /api/deadlines/&lt;id&gt;/</code></td><td>Удалить дедлайн вместе с файлами</td><td>староста, преподаватель предмета</td></tr>
+  <tr><td><code>POST /api/deadlines/&lt;id&gt;/done/</code></td><td>Отметить сдачу</td><td>студенты группы</td></tr>
+  <tr><td><code>DELETE /api/deadlines/&lt;id&gt;/done/</code></td><td>Снять отметку о сдаче</td><td>студенты группы</td></tr>
+  <tr><td><code>GET /api/deadlines/&lt;id&gt;/comments/</code></td><td>Вопросы под дедлайном</td><td>все</td></tr>
+  <tr><td><code>POST /api/deadlines/&lt;id&gt;/comments/</code></td><td>Задать вопрос, автор дедлайна и участники обсуждения получают уведомление</td><td>все</td></tr>
+  <tr><td><code>GET /api/subjects/</code></td><td>Предметы группы с цветами</td><td>все</td></tr>
+  <tr><td><code>GET, POST /api/tasks/</code></td><td>Личные задачи: список и создание</td><td>владелец</td></tr>
+  <tr><td><code>PATCH, DELETE /api/tasks/&lt;id&gt;/</code></td><td>Изменить или удалить свою задачу</td><td>владелец</td></tr>
+  <tr><td><code>GET /api/notifications/</code></td><td>Уведомления; <code>unread=1</code> только непрочитанные</td><td>владелец</td></tr>
+  <tr><td><code>POST /api/notifications/read-all/</code></td><td>Отметить все уведомления прочитанными</td><td>владелец</td></tr>
+</table>
+
+<h2 class="section">Пример: дедлайны на ближайшие дни</h2>
+<div class="api-steps">
+  <div class="panel api-step">
+<pre class="code">GET /api/deadlines/?upcoming=1
+Authorization: Token 9944b09199c6…</pre>
+    <p>Списки приходят страницами по 20 записей: <code>count</code> всего, <code>next</code> и <code>previous</code> ссылки на соседние страницы.</p>
+  </div>
+  <div class="panel api-step">
+<pre class="code">200 OK
+{
+  "count": 5,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "subject": 1,
+      "subject_name": "Компьютерные сети",
+      "title": "Лабораторная №10: OSPF",
+      "kind": "lab",
+      "due_at": "2026-12-14T01:00:00+05:00",
+      "priority": "high",
+      "is_done": false,
+      "done_count": 1,
+      "attachments": []
+    }
+  ]
+}</pre>
+  </div>
+</div>
+
+<h2 class="section">Ошибки</h2>
+<table class="api-table">
+  <tr><th>Код</th><th>Когда</th></tr>
+  <tr><td><code>400</code></td><td>Неверные данные, например срок в прошлом или пустое название. В ответе поле и текст ошибки.</td></tr>
+  <tr><td><code>401</code></td><td>Нет токена или он неверный</td></tr>
+  <tr><td><code>403</code></td><td>Действие запрещено для этой роли, например студент пытается создать дедлайн</td></tr>
+  <tr><td><code>404</code></td><td>Записи нет или она из чужой группы</td></tr>
+</table>
+{% endblock %}

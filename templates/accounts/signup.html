@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block title %}Регистрация · FocusStudy{% endblock %}
+{% block content %}
+<div class="auth">
+  <h1>Регистрация</h1>
+  <form method="post" class="card">{% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn lime" type="submit">Создать аккаунт</button>
+    <p class="meta" style="margin-top:16px;display:block">Уже есть аккаунт? <a href="{% url 'accounts:login' %}">Войти</a></p>
+  </form>
+</div>
+{% endblock %}

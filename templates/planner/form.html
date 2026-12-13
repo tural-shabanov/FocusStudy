@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block title %}{{ title }} · FocusStudy{% endblock %}
+{% block content %}
+<a class="back" href="javascript:history.back()">← Назад</a>
+<div class="page-head"><h1>{{ title }}</h1></div>
+<form method="post" class="card" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  {{ form.as_p }}
+  <div class="actions"><button class="btn lime" type="submit">Сохранить</button>
+  <a class="btn ghost" href="javascript:history.back()">Отмена</a></div>
+</form>
+{% endblock %}

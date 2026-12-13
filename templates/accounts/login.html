@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block title %}Вход · FocusStudy{% endblock %}
+{% block content %}
+<div class="auth">
+  <span class="logo">Focus<span style="color:var(--ink);background:var(--lime);padding:0 8px;border-radius:10px">Study</span></span>
+  <p class="hello">Кабинет преподавателя и старосты</p>
+  <form method="post" class="card">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">Неверный логин или пароль.</div>{% endif %}
+    <p><label for="id_username">Логин</label>{{ form.username }}</p>
+    <p><label for="id_password">Пароль</label>{{ form.password }}</p>
+    <button class="btn lime" type="submit">Войти</button>
+    <p class="meta" style="margin-top:16px;display:block">Нет аккаунта? <a href="{% url 'accounts:signup' %}">Зарегистрироваться по коду группы</a></p>
+    <p class="meta" style="margin-top:6px;display:block">Для мобильного приложения: <a href="{% url 'api-docs' %}">описание API</a></p>
+  </form>
+</div>
+{% endblock %}

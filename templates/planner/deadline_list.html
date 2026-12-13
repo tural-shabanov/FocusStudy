@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% load tz planner_extras %}{% block title %}Дедлайны группы · FocusStudy{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="hello">{{ user.profile.group|default:"Мои предметы" }}</div><h1>Дедлайны группы</h1></div>
+  {% if can_publish %}<a class="btn lime" href="{% url 'planner:deadline_create' %}">+ Новый дедлайн</a>{% endif %}
+</div>
+<form method="get" class="filters">
+  <input name="q" value="{{ q }}" placeholder="Поиск по названию или предмету" aria-label="Поиск">
+  <select name="subject" aria-label="Предмет"><option value="">Все предметы</option>
+    {% for s in subjects %}<option value="{{ s.pk }}" {% if subject_id == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+  <button class="btn">Найти</button>
+</form>
+<div style="margin-top:18px">
+{% for d in deadlines %}
+  {% with done=d.pk|stringformat:"s" %}
+  <div class="item{% if d.pk in done_ids %} done{% elif d.is_overdue %} over{% endif %}">
+    <span class="check static{% if d.pk in done_ids %} on{% endif %}" title="{% if d.pk in done_ids %}Сдано{% else %}Не сдано{% endif %}"></span>
+    <div class="main">
+      <a class="title" href="{% url 'planner:deadline_detail' d.pk %}">{{ d.title }}</a>
+      <div class="meta">
+        <span class="subj"><i class="dot" style="background:{{ d.subject.color }}"></i>{{ d.subject.name }}</span>
+        <span>{{ d.due_at|localtime|date:"j E Y, H:i" }}</span>
+        <span class="chip">{{ d.get_kind_display }}</span>
+        {% if d.priority == 'high' %}<span class="flag">Высокий приоритет</span>{% endif %}
+      </div>
+    </div>
+    {% if d.pk in done_ids %}<span class="when" style="color:#178A5C">сдано</span>{% else %}<span class="when{% if d.is_overdue %} over{% endif %}">{{ d.due_at|rel }}</span>{% endif %}
+  </div>
+  {% endwith %}
+{% empty %}
+  <div class="empty">Дедлайнов не найдено.</div>
+{% endfor %}
+</div>
+{% endblock %}

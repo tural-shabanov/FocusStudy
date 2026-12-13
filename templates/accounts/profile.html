@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% block title %}Профиль · FocusStudy{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="hello">{{ user.profile.get_role_display }}{% if user.profile.group %} · {{ user.profile.group }}{% endif %}</div><h1>Профиль</h1></div></div>
+<form method="post" class="card" novalidate>{% csrf_token %}
+  <p><label>Логин</label><input value="{{ user.username }}" disabled></p>
+  {{ form.as_p }}
+  <div class="actions"><button class="btn lime">Сохранить</button><a class="btn ghost" href="{% url 'accounts:password_change' %}">Сменить пароль</a></div>
+</form>
+<p class="meta" style="display:block;margin-top:16px">Логин и пароль от кабинета подходят и для мобильного приложения: оно входит через API. <a href="{% url 'api-docs' %}">Описание API</a></p>
+{% endblock %}

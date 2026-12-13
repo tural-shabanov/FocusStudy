@@ -1,0 +1,33 @@
+{% load tz planner_extras %}{% with o=it.obj %}
+<div class="item{% if o.due_at and o.due_at < now %} over{% endif %}">
+  {% if it.kind == 'group' %}
+    {% if is_student %}
+    <form method="post" action="{% url 'planner:deadline_toggle' o.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="check" title="Отметить сданным" aria-label="Отметить сданным"></button></form>
+    {% endif %}
+    <div class="main">
+      <a class="title" href="{% url 'planner:deadline_detail' o.pk %}">{{ o.title }}</a>
+      <div class="meta">
+        <span class="subj"><i class="dot" style="background:{{ o.subject.color }}"></i>{{ o.subject.name }}</span>
+        <span>{{ o.due_at|localtime|date:"j E, H:i" }}</span>
+        <span class="chip">{{ o.get_kind_display }}</span>
+        {% if o.priority == 'high' %}<span class="flag">Высокий приоритет</span>{% endif %}
+      </div>
+    </div>
+  {% else %}
+    <form method="post" action="{% url 'planner:task_toggle' o.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="check" title="Отметить выполненной" aria-label="Отметить выполненной"></button></form>
+    <div class="main">
+      <a class="title" href="{% url 'planner:task_update' o.pk %}">{{ o.title }}</a>
+      <div class="meta">
+        {% if o.subject %}<span class="subj"><i class="dot" style="background:{{ o.subject.color }}"></i>{{ o.subject.name }}</span>{% endif %}
+        {% if o.due_at %}<span>{{ o.due_at|localtime|date:"j E, H:i" }}</span>{% endif %}
+        <span class="chip personal">Личная</span>
+      </div>
+    </div>
+  {% endif %}
+  {% if o.due_at %}<span class="when{% if o.due_at < now %} over{% endif %}">{{ o.due_at|rel }}</span>{% endif %}
+</div>
+{% endwith %}
