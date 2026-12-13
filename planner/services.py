@@ -100,7 +100,7 @@ def validate_upload(f):
 # ---------- календарь .ics (RFC 5545) ----------
 
 def ics_escape(text):
-    return (text or '').replace('\\', '\\\\').replace(';', '\;').replace(',', '\\,').replace('\n', '\\n')
+    return (text or '').replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,').replace('\n', '\\n')
 
 
 def ics_dt(dt):
