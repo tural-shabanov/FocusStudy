@@ -1,15 +1,12 @@
 {% load tz planner_extras %}{% with o=it.obj %}
-<div class="item{% if o.due_at and o.due_at < now %} over{% endif %}">
+<div class="item link{% if o.due_at and o.due_at < now %} past{% endif %}">
   {% if it.kind == 'group' %}
-    {% if can_mark %}
-    <form method="post" action="{% url 'planner:deadline_toggle' o.pk %}">{% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      <button class="check" title="Отметить сданным" aria-label="Отметить сданным"></button></form>
-    {% endif %}
+    {% with d=o %}{% include 'planner/_progress.html' %}{% endwith %}
     <div class="main">
       <a class="title" href="{% url 'planner:deadline_detail' o.pk %}">{{ o.title }}</a>
       <div class="meta">
         <span class="subj"><i class="dot" style="background:{{ o.subject.color }}"></i>{{ o.subject.name }}</span>
+        {% if user.profile.role == 'teacher' %}<span>{{ o.group }}</span>{% endif %}
         <span>{{ o.due_at|localtime|date:"j E, H:i" }}</span>
         <span class="chip">{{ o.get_kind_display }}</span>
         {% if o.priority == 'high' %}<span class="flag">Высокий приоритет</span>{% endif %}

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% load tz %}{% block title %}Статистика · FocusStudy{% endblock %}
 {% block content %}
-<div class="page-head"><div><div class="hello">Только для старосты и преподавателя</div><h1>Статистика сдачи</h1></div></div>
+<div class="page-head"><div><div class="hello">Только для старосты и преподавателя</div><h1>Статистика сдачи</h1></div>
+  <a class="btn ghost" href="{% url 'planner:stats_export' %}">Скачать ведомость (Excel)</a></div>
 <section class="panel bars" data-bars="bars-data">
   <header class="bars-head">
     <div class="bars-title"><h2>Сдачи по дням</h2><p>{{ period|capfirst }}, все студенты</p></div>
@@ -31,7 +32,7 @@
 <table>
   <tr><th>Студент</th><th>Сдано</th><th>С опозданием</th><th>Пропущено</th></tr>
   {% for r in people %}
-  <tr><td>{{ r.p.user.get_full_name|default:r.p.user.username }}</td><td>{{ r.done }}</td>
+  <tr><td><a href="{% url 'planner:student_card' r.p.pk %}">{{ r.p.user.get_full_name|default:r.p.user.username }}</a>{% if r.p.group %}<div class="meta"><span>{{ r.p.group }}</span></div>{% endif %}</td><td>{{ r.done }}</td>
     <td>{% if r.late %}<span class="flag">{{ r.late }}</span>{% else %}0{% endif %}</td>
     <td>{% if r.missed %}<span class="flag">{{ r.missed }}</span>{% else %}0{% endif %}</td></tr>
   {% empty %}<tr><td colspan="4">Студентов пока нет.</td></tr>{% endfor %}

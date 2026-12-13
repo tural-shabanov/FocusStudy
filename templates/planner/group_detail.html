@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% block title %}{{ group }} · FocusStudy{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'planner:group' %}">← Мои группы</a>
+<div class="page-head">
+  <div><div class="hello">Студентов: {{ members|length }} · Дедлайнов по вашим предметам: {{ deadlines_count }}</div><h1>{{ group }}</h1></div>
+  <a class="btn lime" href="{% url 'planner:deadline_create' %}">+ Дедлайн</a>
+</div>
+
+<h2>Ваши предметы</h2>
+<div style="margin-top:12px">
+{% for s in subjects %}
+  <div class="item"><i class="dot" style="background:{{ s.color }};width:16px;height:16px"></i>
+    <div class="main"><span class="title">{{ s.name }}</span></div>
+    <form method="post" action="{% url 'planner:subject_unlink' s.pk %}" onsubmit="return confirm('Перестать вести «{{ s.name|escapejs }}» в этой группе? Дедлайны останутся у группы.')">{% csrf_token %}
+      <button class="btn ghost small">Отключить</button></form>
+  </div>
+{% endfor %}
+</div>
+
+<div class="section">
+  <div class="section-head"><h2>Студенты</h2>{% include 'planner/_score_legend.html' %}</div>
+  <div style="margin-top:12px">
+  {% for m in members %}{% include 'planner/_member.html' %}{% empty %}<div class="empty">В группе пока нет студентов.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

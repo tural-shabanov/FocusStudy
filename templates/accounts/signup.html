@@ -2,10 +2,37 @@
 {% block content %}
 <div class="auth">
   <h1>Регистрация</h1>
-  <form method="post" class="card">{% csrf_token %}
-    {{ form.as_p }}
+  <form method="post" class="card signup" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <fieldset class="roles">
+      <legend>Кто вы</legend>
+      {% for r in form.role %}
+        <label class="role-card">{{ r.tag }}<span>{{ r.choice_label }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <div data-for="student">
+      <p>{{ form.join_code.label_tag }}{{ form.join_code }}<span class="helptext">{{ form.join_code.help_text }}</span>{{ form.join_code.errors }}</p>
+    </div>
+    <div data-for="headman">
+      <p>{{ form.group_name.label_tag }}{{ form.group_name }}<span class="helptext">{{ form.group_name.help_text }}</span>{{ form.group_name.errors }}</p>
+    </div>
+    {% for f in form %}{% if f.name != 'role' and f.name != 'join_code' and f.name != 'group_name' %}
+      <p>{{ f.label_tag }}{{ f }}{% if f.help_text %}<span class="helptext">{{ f.help_text|safe }}</span>{% endif %}{{ f.errors }}</p>
+    {% endif %}{% endfor %}
     <button class="btn lime" type="submit">Создать аккаунт</button>
     <p class="meta" style="margin-top:16px;display:block">Уже есть аккаунт? <a href="{% url 'accounts:login' %}">Войти</a></p>
   </form>
 </div>
+<script>
+  // Показываем только поле, нужное выбранной роли
+  (function () {
+    var form = document.querySelector('.signup');
+    function sync() {
+      var role = (form.querySelector('input[name=role]:checked') || {}).value;
+      form.querySelectorAll('[data-for]').forEach(function (b) { b.hidden = b.dataset.for !== role; });
+    }
+    form.addEventListener('change', sync);
+    sync();
+  })();
+</script>
 {% endblock %}

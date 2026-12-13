@@ -1,0 +1,5 @@
+{# Сколько студентов группы сдали дедлайн: маленькое кольцо и дробь #}
+<span class="prog" title="Сдали {{ d.done }} из {{ d.members }}" style="--p:{% if d.members %}{% widthratio d.done d.members 100 %}{% else %}0{% endif %}">
+  <span class="prog-ring" aria-hidden="true"></span>
+  <span class="prog-text"><b>{{ d.done }}</b>/{{ d.members }}</span>
+</span>

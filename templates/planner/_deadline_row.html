@@ -1,0 +1,15 @@
+{% load tz planner_extras %}
+<div class="item link{% if d.is_overdue %} past{% endif %}">
+  {% include 'planner/_progress.html' %}
+  <div class="main">
+    <a class="title" href="{% url 'planner:deadline_detail' d.pk %}">{{ d.title }}</a>
+    <div class="meta">
+      <span class="subj"><i class="dot" style="background:{{ d.subject.color }}"></i>{{ d.subject.name }}</span>
+      {% if user.profile.role == 'teacher' or user.is_superuser %}<span>{{ d.group }}</span>{% endif %}
+      <span>{{ d.due_at|localtime|date:"j E Y, H:i" }}</span>
+      <span class="chip">{{ d.get_kind_display }}</span>
+      {% if d.priority == 'high' %}<span class="flag">Высокий приоритет</span>{% endif %}
+    </div>
+  </div>
+  <span class="when{% if d.is_overdue %} muted{% endif %}">{% if d.is_overdue %}срок прошёл{% else %}{{ d.due_at|rel }}{% endif %}</span>
+</div>

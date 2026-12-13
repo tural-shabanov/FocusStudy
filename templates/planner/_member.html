@@ -1,0 +1,17 @@
+{# Строка студента со сдачами; вся строка открывает карточку студента #}
+<div class="item link">
+  <span class="avatar member-avatar">{{ m.p.user.first_name|first|upper }}{{ m.p.user.last_name|first|upper }}</span>
+  <div class="main">
+    <a class="title" href="{% url 'planner:student_card' m.p.pk %}">{{ m.p.user.get_full_name|default:m.p.user.username }}</a>
+    <div class="meta"><span>{{ m.p.get_role_display }}</span>{% if m.p.user == user %}<span class="chip">это вы</span>{% endif %}</div>
+  </div>
+  <div class="score" aria-label="Сдачи">
+    <span class="score-ok" title="Сдано вовремя">{{ m.ontime }}</span>
+    <span class="score-late" title="С опозданием">{{ m.late }}</span>
+    <span class="score-miss" title="Не сдано, срок прошёл">{{ m.missed }}</span>
+  </div>
+  {% if can_manage and m.p.user != user %}
+  <form method="post" action="{% url 'planner:group_remove_member' m.p.pk %}" onsubmit="return confirm('Исключить {{ m.p.user.get_full_name|default:m.p.user.username|escapejs }} из группы?')">{% csrf_token %}
+    <button class="btn ghost small">Исключить</button></form>
+  {% endif %}
+</div>

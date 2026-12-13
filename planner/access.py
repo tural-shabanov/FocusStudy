@@ -2,11 +2,11 @@
 
 Используются и в страницах (views), и в REST API, чтобы правила были в одном месте.
 """
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from accounts.models import Profile
 
-from .models import Deadline, PersonalTask, Subject
+from .models import Deadline, PersonalTask, StudyGroup, Subject
 
 
 def role(user):
@@ -31,7 +31,7 @@ def publishable_subjects(user):
     if role(user) == Profile.Role.HEADMAN and user.profile.group:
         return Subject.objects.filter(group=user.profile.group)
     if role(user) == Profile.Role.TEACHER:
-        return Subject.objects.filter(teacher=user)
+        return Subject.objects.filter(teacher=user).select_related('group')
     return Subject.objects.none()
 
 
@@ -71,3 +71,26 @@ def search(qs, text):
     if text:
         qs = qs.filter(Q(title__icontains=text) | Q(subject__name__icontains=text))
     return qs
+
+
+def cabinet_groups(user):
+    """Группы, которые человек видит в кабинете: староста свою, преподаватель те, где ведёт предметы."""
+    if user.is_superuser:
+        return StudyGroup.objects.all()
+    if role(user) == Profile.Role.TEACHER:
+        return StudyGroup.objects.filter(subjects__teacher=user).distinct()
+    if role(user) == Profile.Role.HEADMAN and user.profile.group_id:
+        return StudyGroup.objects.filter(pk=user.profile.group_id)
+    return StudyGroup.objects.none()
+
+
+def group_students(group):
+    """Студенты группы вместе со старостой (преподаватели не считаются)."""
+    return Profile.objects.filter(group=group).exclude(role=Profile.Role.TEACHER) \
+        .select_related('user').order_by('user__last_name', 'user__first_name')
+
+
+def students_per_group():
+    """Сколько студентов (со старостой) в каждой группе: {id группы: число}."""
+    return dict(Profile.objects.exclude(role=Profile.Role.TEACHER).filter(group__isnull=False)
+                .values('group').annotate(n=Count('id')).values_list('group', 'n'))

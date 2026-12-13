@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block title %}Мои группы · FocusStudy{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="hello">Группы, где вы ведёте предметы</div><h1>Мои группы</h1></div>
+  <a class="btn lime" href="{% url 'planner:group_connect' %}">+ Подключить группу</a>
+</div>
+{% if groups %}
+<div class="group-grid">
+  {% for it in groups %}
+  <a class="group-card" href="{% url 'planner:group_detail' it.g.pk %}">
+    <div class="group-card-head"><h2>{{ it.g }}</h2>{% if it.pct is not None %}<span class="pct">{{ it.pct }}%</span>{% endif %}</div>
+    <div class="group-card-subjects">{% for s in it.subjects %}<span class="subj"><i class="dot" style="background:{{ s.color }}"></i>{{ s.name }}</span>{% endfor %}</div>
+    <div class="meta"><span>Студентов: {{ it.students }}</span><span>Дедлайнов: {{ it.deadlines }}</span>{% if it.pct is not None %}<span>сдано по прошедшим срокам</span>{% endif %}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">
+  Пока ни одной группы. Попросите у старосты код группы и нажмите «Подключить группу».
+</div>
+{% endif %}
+{% endblock %}

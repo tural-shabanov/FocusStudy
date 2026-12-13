@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% load tz planner_extras %}{% block title %}{{ p.user.get_full_name|default:p.user.username }} · FocusStudy{% endblock %}
+{% block content %}
+<a class="back" href="javascript:history.back()">← Назад</a>
+<div class="page-head">
+  <div><div class="hello">{{ p.get_role_display }} · {{ p.group }}</div><h1>{{ p.user.get_full_name|default:p.user.username }}</h1></div>
+</div>
+<div class="bento bento-4">
+  <div class="tile"><div class="label">Вовремя</div><div class="stat"><b class="c-ok">{{ summary.ontime }}</b></div></div>
+  <div class="tile"><div class="label">С опозданием</div><div class="stat"><b class="c-late">{{ summary.late }}</b></div></div>
+  <div class="tile"><div class="label">Не сдано</div><div class="stat"><b class="c-miss">{{ summary.missed }}</b></div></div>
+  <div class="tile"><div class="label">Ещё не срок</div><div class="stat"><b>{{ summary.pending }}</b></div></div>
+</div>
+<h2 class="section">Дедлайны</h2>
+<table>
+  <tr><th>Дедлайн</th><th>Срок</th><th>Статус</th><th>Сдано</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="{% url 'planner:deadline_detail' r.d.pk %}">{{ r.d.title }}</a><div class="meta"><span class="subj"><i class="dot" style="background:{{ r.d.subject.color }}"></i>{{ r.d.subject.name }}</span></div></td>
+    <td>{{ r.d.due_at|localtime|date:"j E, H:i" }}</td>
+    <td><span class="status status-{{ r.status }}">{{ r.label }}</span></td>
+    <td>{% if r.c %}{{ r.c.done_at|localtime|date:"j E, H:i" }}{% endif %}</td>
+  </tr>
+  {% empty %}<tr><td colspan="4">Дедлайнов пока нет.</td></tr>{% endfor %}
+</table>
+{% endblock %}

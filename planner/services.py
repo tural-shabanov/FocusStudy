@@ -181,3 +181,26 @@ def rhythm(days):
         'best_count': best['count'],
         'active': sum(1 for d in days if d['count']),
     }
+
+
+# ---------- успеваемость студента ----------
+
+def completion_status(deadline, completion, now):
+    """Статус сдачи: вовремя, с опозданием, не сдано (срок прошёл) или ещё не срок."""
+    if completion is not None:
+        return 'ontime' if completion.on_time else 'late'
+    return 'missed' if deadline.due_at < now else 'pending'
+
+
+STATUS_LABELS = {'ontime': 'вовремя', 'late': 'с опозданием', 'missed': 'не сдано', 'pending': 'ещё не срок'}
+
+
+def student_progress(user, deadlines, now):
+    """Сколько сдано вовремя, с опозданием и пропущено по списку дедлайнов."""
+    from .models import Completion
+    comps = {c.deadline_id: c for c in Completion.objects.filter(student=user, deadline__in=deadlines)}
+    counts = {'ontime': 0, 'late': 0, 'missed': 0, 'pending': 0}
+    for d in deadlines:
+        counts[completion_status(d, comps.get(d.id), now)] += 1
+    counts['done'] = counts['ontime'] + counts['late']
+    return counts

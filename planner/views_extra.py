@@ -121,20 +121,6 @@ def notification_read_all(request):
 # ---------- группа ----------
 
 
-@cabinet_required
-def group_page(request):
-    group = request.user.profile.group
-    if group is None:
-        return render(request, 'planner/group.html', {'group': None})
-    members = Profile.objects.filter(group=group).select_related('user').order_by('-role', 'user__last_name')
-    return render(request, 'planner/group.html', {
-        'group': group,
-        'members': members,
-        'subjects': access.group_subjects(request.user).annotate(n=Count('deadlines')),
-        'can_manage': access.can_manage_subjects(request.user),
-    })
-
-
 def _require_headman(request):
     if not access.can_manage_subjects(request.user):
         raise PermissionDenied('Управлять группой может только староста.')
@@ -267,8 +253,8 @@ def stats(request):
                      'pct': round(d.done / members * 100) if members else 0})
 
     # По студентам: только для группы старосты или групп предметов преподавателя
-    group_ids = set(access.visible_deadlines(request.user).values_list('group_id', flat=True))
-    students = Profile.objects.filter(group_id__in=group_ids).exclude(role=Profile.Role.TEACHER).select_related('user')
+    students = Profile.objects.filter(group__in=access.cabinet_groups(request.user)) \
+        .exclude(role=Profile.Role.TEACHER).select_related('user', 'group')
     visible = access.visible_deadlines(request.user)
     people = []
     for p in students:

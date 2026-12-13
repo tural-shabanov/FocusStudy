@@ -34,7 +34,7 @@ def dashboard(request):
     user, now = request.user, timezone.now()
     today = timezone.localdate(now)
     visible = access.visible_deadlines(user)
-    deadlines = list(visible.filter(due_at__gte=now - timedelta(days=14)))
+    deadlines = list(visible.filter(due_at__gte=now - timedelta(days=14)).annotate(done=Count('completions')))
     week = [d for d in deadlines if now <= d.due_at < now + timedelta(days=7)]
 
     # Лента из 7 дней с цветными точками сроков, как на главной в макете
@@ -54,13 +54,14 @@ def dashboard(request):
 
     # Сколько сдач ждали и сколько получили: по числу студентов в группе каждого дедлайна
     start, period = services.semester_bounds(today)
-    members = dict(Profile.objects.exclude(role=Profile.Role.TEACHER).filter(group__isnull=False)
-                   .values('group').annotate(n=Count('id')).values_list('group', 'n'))
+    members = access.students_per_group()
     expected = sum(members.get(d.group_id, 0) for d in week)
     got = Completion.objects.filter(deadline__in=[d.id for d in week]).count()
     past = list(visible.filter(due_at__lt=now, due_at__gte=timezone.make_aware(datetime.combine(start, time.min))))
     past_expected = sum(members.get(d.group_id, 0) for d in past)
-    group_ids = set(visible.values_list('group_id', flat=True))
+    group_ids = set(access.cabinet_groups(user).values_list('id', flat=True))
+    for d in deadlines:
+        d.members = members.get(d.group_id, 0)
 
     # Тепловая карта сдач всей группы за семестр
     days = services.daily_completions(Completion.objects.filter(deadline__in=visible), start, today)
@@ -73,7 +74,6 @@ def dashboard(request):
         'missed': max(0, past_expected - Completion.objects.filter(deadline__in=past).count()),
         'strip': strip,
         'groups': [(k, v) for k, v in groups.items() if v],
-        'can_mark': access.role(user) == Profile.Role.HEADMAN,
         'now': now,
         'heat': {'days': [{'date': d['date'], 'count': d['count']} for d in days], 'period': period},
         'rhythm': services.rhythm(days),
@@ -84,17 +84,30 @@ def dashboard(request):
 
 @cabinet_required
 def deadline_list(request):
-    qs = access.search(access.visible_deadlines(request.user), request.GET.get('q', '').strip())
-    subject_id = request.GET.get('subject')
-    if subject_id:
+    qs = access.search(access.visible_deadlines(request.user), request.GET.get('q', '').strip()) \
+        .annotate(done=Count('completions'))
+    subject_id = request.GET.get('subject', '')
+    group_id = request.GET.get('group', '')
+    if subject_id.isdigit():
         qs = qs.filter(subject_id=subject_id)
-    done_ids = set(Completion.objects.filter(student=request.user).values_list('deadline_id', flat=True))
+    if group_id.isdigit():
+        qs = qs.filter(group_id=group_id)
+    members = access.students_per_group()
+    now = timezone.now()
+    # Сначала ближайшие сроки, потом прошедшие (свежие выше)
+    upcoming = sorted((d for d in qs if d.due_at >= now), key=lambda d: d.due_at)
+    past = sorted((d for d in qs if d.due_at < now), key=lambda d: d.due_at, reverse=True)
+    for d in upcoming + past:
+        d.members = members.get(d.group_id, 0)
+    teacher = access.role(request.user) == Profile.Role.TEACHER
     return render(request, 'planner/deadline_list.html', {
-        'deadlines': qs,
-        'done_ids': done_ids,
-        'subjects': access.group_subjects(request.user),
+        'upcoming': upcoming,
+        'past': past,
+        'subjects': [] if teacher else access.group_subjects(request.user),
+        'groups': access.cabinet_groups(request.user).order_by('name') if teacher else [],
         'q': request.GET.get('q', ''),
-        'subject_id': subject_id or '',
+        'subject_id': subject_id,
+        'group_id': group_id,
         'can_publish': request.user.profile.can_publish,
     })
 

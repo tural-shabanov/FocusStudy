@@ -18,7 +18,14 @@ def signup(request):
     if request.method == 'POST' and form.is_valid():
         user = form.save()
         login(request, user)
-        messages.success(request, f'Добро пожаловать в группу {user.profile.group}!')
+        p = user.profile
+        if p.role == p.Role.HEADMAN:
+            messages.success(request, f'Группа {p.group} создана. Код для студентов: {p.group.join_code}')
+            return redirect('planner:group')
+        if p.role == p.Role.TEACHER:
+            messages.success(request, 'Аккаунт преподавателя создан. Подключите группу по коду, который даст староста.')
+            return redirect('planner:group')
+        messages.success(request, f'Вы в группе {p.group}.')
         return redirect('planner:dashboard')
     return render(request, 'accounts/signup.html', {'form': form})
 

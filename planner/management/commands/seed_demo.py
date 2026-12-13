@@ -23,20 +23,21 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         group, _ = StudyGroup.objects.get_or_create(name='ВТиПО-24-2', defaults={'join_code': 'VTIPO242'})
 
-        def make(username, first, last, role):
+        def make(username, first, last, role, grp=group):
             user, created = User.objects.get_or_create(username=username, defaults={'first_name': first, 'last_name': last})
             if created:
                 user.set_password(PASSWORD)
                 user.save()
             user.profile.role = role
-            user.profile.group = group
+            user.profile.group = grp
             user.profile.save()
             return user
 
         headman = make('starosta', 'Староста', 'Демо', Profile.Role.HEADMAN)
         student = make('student', 'Студент', 'Демо', Profile.Role.STUDENT)
         student2 = make('student2', 'Второй', 'Студент', Profile.Role.STUDENT)
-        teacher = make('teacher', 'Преподаватель', 'Демо', Profile.Role.TEACHER)
+        # Преподаватель не состоит в группе: он подключает группы к своему предмету по коду
+        teacher = make('teacher', 'Преподаватель', 'Демо', Profile.Role.TEACHER, None)
 
         subjects = {}
         for name, color in [('Компьютерные сети', '#2FA8E8'), ('UI/UX дизайн', '#F062C0'),
@@ -107,5 +108,24 @@ class Command(BaseCommand):
             Notification.objects.create(user=student, link=f'/deadlines/{project.pk}/#comments',
                                         text='Преподаватель Демо ответил на вопрос про «Мини-проект на Django»')
 
+        # Вторая группа того же преподавателя, чтобы было видно «Мои группы»
+        group2, _ = StudyGroup.objects.get_or_create(name='ВТиПО-24-1', defaults={'join_code': 'VTIPO241'})
+        make('starosta2', 'Алия', 'Ахметова', Profile.Role.HEADMAN, group2)
+        g2_students = [make('student3', 'Данияр', 'Серикбаев', Profile.Role.STUDENT, group2),
+                       make('student4', 'Мадина', 'Каримова', Profile.Role.STUDENT, group2)]
+        django2, _ = Subject.objects.get_or_create(group=group2, name='Backend на Django',
+                                                   defaults={'color': '#7B6CF6', 'teacher': teacher})
+        for title, due, done in [('Практика по Django №1', now - timedelta(days=9), True),
+                                 ('Практика по Django №2', now - timedelta(days=2), False),
+                                 ('Мини-проект на Django', now + timedelta(days=6), False)]:
+            d2, _ = Deadline.objects.get_or_create(group=group2, title=title, defaults={
+                'subject': django2, 'kind': 'lab', 'due_at': due, 'priority': 'mid', 'created_by': teacher,
+                'description': 'Демо-запись для показа работы приложения.'})
+            if done:
+                for u in g2_students:
+                    Completion.objects.get_or_create(deadline=d2, student=u, defaults={'done_at': due - timedelta(hours=5)})
+        Completion.objects.get_or_create(deadline=Deadline.objects.get(group=group2, title='Практика по Django №2'),
+                                         student=g2_students[0], defaults={'done_at': now - timedelta(days=1)})
+
         self.stdout.write(self.style.SUCCESS(
-            f'Готово. Группа {group} (код {group.join_code}). Логины: starosta, student, student2, teacher; пароль: {PASSWORD}'))
+            f'Готово. Группа {group} (код {group.join_code}). Логины: starosta, teacher, starosta2, student, student2, student3, student4; пароль: {PASSWORD}'))
