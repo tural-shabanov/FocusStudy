@@ -87,41 +87,52 @@ class NotificationTests(BaseData):
         self.assertTrue(Notification.objects.filter(user=self.student, text__startswith='Срок').exists())
 
     def test_bell_counter_and_read_all(self):
-        Notification.objects.create(user=self.student, text='Тест', link='/')
-        self.client.force_login(self.student)
+        Notification.objects.create(user=self.headman, text='Тест', link='/')
+        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:dashboard'))
         self.assertContains(r, 'bell-count')
         self.client.post(reverse('planner:notification_read_all'))
-        self.assertFalse(Notification.objects.filter(user=self.student, is_read=False).exists())
+        self.assertFalse(Notification.objects.filter(user=self.headman, is_read=False).exists())
 
     def test_cannot_open_foreign_notification(self):
-        n = Notification.objects.create(user=self.headman, text='Чужое')
-        self.client.force_login(self.student)
+        n = Notification.objects.create(user=self.student, text='Чужое')
+        self.client.force_login(self.headman)
         self.assertEqual(self.client.get(reverse('planner:notification_open', args=[n.pk])).status_code, 404)
 
     def test_external_link_not_followed(self):
-        n = Notification.objects.create(user=self.student, text='Ссылка', link='//evil.example')
-        self.client.force_login(self.student)
+        n = Notification.objects.create(user=self.headman, text='Ссылка', link='//evil.example')
+        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:notification_open', args=[n.pk]))
         self.assertRedirects(r, reverse('planner:notification_list'))
 
 
 class CommentTests(BaseData):
+    """Студент задаёт вопрос из приложения (API), староста видит и отвечает в кабинете."""
+
+    def setUp(self):
+        self.api = APIClient()
+
     def test_student_asks_and_author_notified(self):
-        self.client.force_login(self.student)
-        self.client.post(reverse('planner:comment_add', args=[self.d1.pk]), {'text': 'Можно сдать в PDF?'})
-        self.assertTrue(Comment.objects.filter(deadline=self.d1, author=self.student).exists())
+        self.api.force_authenticate(self.student)
+        r = self.api.post(f'/api/deadlines/{self.d1.pk}/comments/', {'text': 'Можно сдать в PDF?'})
+        self.assertEqual(r.status_code, 201)
         self.assertTrue(Notification.objects.filter(user=self.headman, text__contains='спрашивает').exists())
 
     def test_empty_comment_rejected(self):
-        self.client.force_login(self.student)
-        self.client.post(reverse('planner:comment_add', args=[self.d1.pk]), {'text': '   '})
+        self.api.force_authenticate(self.student)
+        r = self.api.post(f'/api/deadlines/{self.d1.pk}/comments/', {'text': '   '})
+        self.assertEqual(r.status_code, 400)
         self.assertFalse(Comment.objects.exists())
 
     def test_other_group_cannot_comment(self):
-        self.client.force_login(self.other)
-        r = self.client.post(reverse('planner:comment_add', args=[self.d1.pk]), {'text': 'Привет'})
+        self.api.force_authenticate(self.other)
+        r = self.api.post(f'/api/deadlines/{self.d1.pk}/comments/', {'text': 'Привет'})
         self.assertEqual(r.status_code, 404)
+
+    def test_headman_answers_in_cabinet(self):
+        self.client.force_login(self.headman)
+        self.client.post(reverse('planner:comment_add', args=[self.d1.pk]), {'text': 'Да, в PDF'})
+        self.assertTrue(Comment.objects.filter(deadline=self.d1, author=self.headman).exists())
 
     def test_only_author_or_headman_deletes(self):
         c = Comment.objects.create(deadline=self.d1, author=self.headman, text='Сдаём в PDF')
@@ -133,12 +144,15 @@ class CommentTests(BaseData):
 
 
 class GroupTests(BaseData):
-    def test_student_sees_group_but_cannot_manage(self):
+    def test_student_cannot_manage_group(self):
         self.client.force_login(self.student)
-        r = self.client.get(reverse('planner:group'))
-        self.assertContains(r, 'ВТиПО-24-2')
-        self.assertNotContains(r, 'Код для вступления')
         self.assertEqual(self.client.post(reverse('planner:group_new_code')).status_code, 403)
+        self.g1.refresh_from_db()
+        self.assertEqual(self.g1.join_code, 'VTIPO242')
+
+    def test_headman_sees_join_code(self):
+        self.client.force_login(self.headman)
+        self.assertContains(self.client.get(reverse('planner:group')), 'VTIPO242')
 
     def test_headman_regenerates_code(self):
         self.client.force_login(self.headman)
@@ -179,18 +193,18 @@ class ProfileTests(BaseData):
 
 class CalendarTests(BaseData):
     def test_month_shows_deadline(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.headman)
         m = timezone.localtime(self.d1.due_at)
         r = self.client.get(reverse('planner:calendar') + f'?m={m.year}-{m.month}')
         self.assertContains(r, 'Лаба 10')
         self.assertNotContains(r, '>Тест<')  # дедлайн другой группы
 
     def test_bad_month_param_does_not_crash(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.headman)
         self.assertEqual(self.client.get(reverse('planner:calendar') + '?m=abc').status_code, 200)
 
     def test_ics_export(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:calendar_ics'))
         body = r.content.decode()
         self.assertEqual(r['Content-Type'], 'text/calendar; charset=utf-8')
@@ -205,8 +219,8 @@ class CalendarTests(BaseData):
         self.assertIn('Лаба 10', r.content.decode())
 
     def test_feed_reset_invalidates_old_link(self):
-        old = self.student.profile.feed_token
-        self.client.force_login(self.student)
+        old = self.headman.profile.feed_token
+        self.client.force_login(self.headman)
         self.client.post(reverse('planner:calendar_feed_reset'))
         self.client.logout()
         self.assertEqual(self.client.get(reverse('planner:calendar_feed', args=[old])).status_code, 404)
@@ -274,11 +288,10 @@ class ChartDataTests(BaseData):
         self.assertEqual(rhythm(days)['active'], 1)
 
     def test_dashboard_and_stats_get_chart_data(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:dashboard'))
         self.assertContains(r, 'id="heat-data"')
         self.assertContains(r, 'data-radial')
-        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:stats'))
         self.assertContains(r, 'id="bars-data"')
         self.assertIn('ontime', r.context['totals'])
@@ -296,12 +309,22 @@ class CabinetTests(BaseData):
         Completion.objects.create(deadline=self.d1, student=self.student)
         self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:dashboard'))
-        self.assertTrue(r.context['cabinet'])
         self.assertContains(r, 'Сдачи группы за неделю')
+        self.assertNotContains(r, 'Мои задачи')
         self.assertGreaterEqual(r.context['students'], 2)
 
-    def test_student_dashboard_stays_personal(self):
+    def test_student_sees_app_screen(self):
         self.client.force_login(self.student)
         r = self.client.get(reverse('planner:dashboard'))
-        self.assertNotIn('cabinet', r.context)
-        self.assertContains(r, 'Прогресс недели')
+        self.assertEqual(r.status_code, 403)
+        self.assertContains(r, 'Это кабинет преподавателя и старосты', status_code=403)
+        self.assertNotContains(r, 'Статистика', status_code=403)
+
+    def test_student_can_still_download_file_link(self):
+        # Ссылки на файлы приходят в приложение из API, поэтому скачивание остаётся доступным
+        from django.core.files.base import ContentFile
+        att = Attachment(deadline=self.d1, original_name='a.pdf', size=10, uploaded_by=self.headman)
+        with override_settings(MEDIA_ROOT=TMP_MEDIA):
+            att.file.save('a.pdf', ContentFile(PDF))
+            self.client.force_login(self.student)
+            self.assertEqual(self.client.get(reverse('planner:attachment_download', args=[att.pk])).status_code, 200)

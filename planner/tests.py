@@ -102,7 +102,7 @@ class AccessTests(BaseData):
         self.assertFalse(Deadline.objects.filter(title='Чужая группа').exists())
 
     def test_other_group_deadline_is_hidden(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:deadline_detail', args=[self.d2.pk]))
         self.assertEqual(r.status_code, 404)
 
@@ -119,23 +119,30 @@ class AccessTests(BaseData):
         self.assertEqual(self.client.get(reverse('planner:deadline_detail', args=[own.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('planner:deadline_detail', args=[self.d1.pk])).status_code, 404)
 
-    def test_student_marks_deadline_done_and_undone(self):
-        self.client.force_login(self.student)
+    def test_headman_marks_own_completion_in_cabinet(self):
+        # Староста тоже студент группы: свою сдачу он может отметить и в кабинете
+        self.client.force_login(self.headman)
         url = reverse('planner:deadline_toggle', args=[self.d1.pk])
         self.client.post(url)
-        self.assertTrue(Completion.objects.filter(deadline=self.d1, student=self.student).exists())
+        self.assertTrue(Completion.objects.filter(deadline=self.d1, student=self.headman).exists())
         self.client.post(url)
-        self.assertFalse(Completion.objects.filter(deadline=self.d1, student=self.student).exists())
+        self.assertFalse(Completion.objects.filter(deadline=self.d1, student=self.headman).exists())
+
+    def test_student_has_no_cabinet(self):
+        # Студенты работают через приложение: страницы кабинета им недоступны
+        self.client.force_login(self.student)
+        for name in ('planner:dashboard', 'planner:deadline_list', 'planner:calendar', 'planner:group',
+                     'planner:notification_list'):
+            r = self.client.get(reverse(name))
+            self.assertEqual(r.status_code, 403, name)
+            self.assertContains(r, 'мобильным приложением', status_code=403)
+        r = self.client.get(reverse('planner:deadline_detail', args=[self.d1.pk]))
+        self.assertEqual(r.status_code, 403)
 
     def test_toggle_requires_post(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.headman)
         r = self.client.get(reverse('planner:deadline_toggle', args=[self.d1.pk]))
         self.assertEqual(r.status_code, 405)
-
-    def test_personal_task_is_private(self):
-        task = PersonalTask.objects.create(owner=self.student, title='Моя задача')
-        self.client.force_login(self.headman)
-        self.assertEqual(self.client.get(reverse('planner:task_update', args=[task.pk])).status_code, 404)
 
     def test_headman_sees_who_completed(self):
         Completion.objects.create(deadline=self.d1, student=self.student)

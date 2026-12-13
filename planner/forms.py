@@ -4,7 +4,7 @@ from django.utils import timezone
 from django.contrib.auth.models import User
 
 from . import access, services
-from .models import Comment, Deadline, PersonalTask, Subject
+from .models import Comment, Deadline, Subject
 
 DT_WIDGET = forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M')
 
@@ -43,25 +43,6 @@ class DeadlineForm(forms.ModelForm):
             deadline.full_clean()
             deadline.save()
         return deadline
-
-
-class PersonalTaskForm(forms.ModelForm):
-    class Meta:
-        model = PersonalTask
-        fields = ('title', 'subject', 'due_at', 'priority', 'notes')
-        widgets = {'due_at': DT_WIDGET, 'notes': forms.Textarea(attrs={'rows': 3})}
-
-    def __init__(self, *args, user, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['subject'].queryset = access.group_subjects(user)
-        self.fields['subject'].required = False
-        self.fields['due_at'].input_formats = ['%Y-%m-%dT%H:%M']
-
-    def clean_title(self):
-        title = self.cleaned_data['title'].strip()
-        if not title:
-            raise forms.ValidationError('Введите название задачи.')
-        return title
 
 
 class SubjectForm(forms.ModelForm):

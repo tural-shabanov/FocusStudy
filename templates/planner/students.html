@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}FocusStudy{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="card students-card">
+    <h2>Это кабинет преподавателя и старосты</h2>
+    <p>Студенты пользуются мобильным приложением FocusStudy: там дедлайны группы, отметки о сдаче, вопросы, личные задачи и уведомления.</p>
+    <p>Войдите в приложение с этими же логином и паролем.</p>
+    <div class="actions">
+      <a class="btn ghost" href="{% url 'accounts:profile' %}">Профиль</a>
+      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn lime">Выйти</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}

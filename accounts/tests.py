@@ -15,7 +15,8 @@ class SignUpTests(TestCase):
 
     def test_signup_with_valid_code_joins_group(self):
         r = self.client.post(reverse('accounts:signup'), self.data('vtipo242'))
-        self.assertRedirects(r, reverse('planner:dashboard'))
+        # После регистрации студент попадает на экран с подсказкой про приложение
+        self.assertRedirects(r, reverse('planner:dashboard'), fetch_redirect_response=False)
         self.assertEqual(User.objects.get(username='aruzhan').profile.group, self.group)
 
     def test_signup_with_wrong_code_fails(self):

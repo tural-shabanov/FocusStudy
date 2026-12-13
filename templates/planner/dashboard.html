@@ -8,7 +8,6 @@
 </div>
 
 <div class="bento">
-  {% if cabinet %}
   <div class="tile lime tile-ring">
     <div class="tile-ring-text">
       <div class="label">Сдачи группы за неделю</div>
@@ -24,23 +23,6 @@
     <div class="label">Пропущено сдач</div>
     <div class="stat"><b>{{ missed }}</b><span>за {{ heat.period }}</span></div>
   </div>
-  {% else %}
-  <div class="tile lime tile-ring">
-    <div class="tile-ring-text">
-      <div class="label">Прогресс недели</div>
-      <div class="foot"><b>{{ week_done }} из {{ week_total }}</b> сдано</div>
-    </div>
-    <div class="rp" data-radial data-value="{{ progress }}" data-size="124" data-stroke="11" data-label="сдано" aria-label="Прогресс недели"></div>
-  </div>
-  <div class="tile violet">
-    <div class="label">Личные задачи</div>
-    <div class="stat"><b>{{ active_tasks }}</b><span>{{ active_tasks|ru_plural:"активная,активные,активных" }}</span></div>
-  </div>
-  <div class="tile dark">
-    <div class="label">Просрочено</div>
-    <div class="stat"><b>{{ overdue }}</b><span>{{ overdue|ru_plural:"дедлайн,дедлайна,дедлайнов" }}</span></div>
-  </div>
-  {% endif %}
 </div>
 
 <div class="week">
@@ -54,10 +36,10 @@
 
 <div class="activity">
   <section class="panel hm-card">
-    <div data-heatmap="heat-data" data-label="{% if cabinet %}Сдачи группы{% else %}Мои сдачи{% endif %} по дням за {{ heat.period }}" data-calendar="{% url 'planner:calendar' %}"></div>
+    <div data-heatmap="heat-data" data-label="Сдачи группы по дням за {{ heat.period }}" data-calendar="{% url 'planner:calendar' %}"></div>
   </section>
   <section class="panel rhythm">
-    <div class="label">{% if cabinet %}Ритм группы{% else %}Ритм{% endif %} за {{ heat.period }}</div>
+    <div class="label">Ритм группы за {{ heat.period }}</div>
     <div class="rh-row"><b>{{ rhythm.ontime_pct }}%</b><span>сдано вовремя</span></div>
     <div class="rh-row"><b>{{ rhythm.active }}</b><span>{{ rhythm.active|ru_plural:"день,дня,дней" }} со сдачами</span></div>
     <div class="rh-row"><b>{{ rhythm.best_count }}</b><span>{% if rhythm.best %}{{ rhythm.best_count|ru_plural:"сдача,сдачи,сдач" }} в лучший день, {{ rhythm.best|date:"j E" }}{% else %}сдач пока нет{% endif %}</span></div>
@@ -67,8 +49,7 @@
 
 <div class="section-head"><h2>Ближайшие</h2>
   <div class="actions">
-    {% if user.profile.can_publish %}<a class="btn lime small" href="{% url 'planner:deadline_create' %}">+ Дедлайн для группы</a>{% endif %}
-    <a class="btn ghost small" href="{% url 'planner:task_create' %}">+ Личная задача</a>
+    <a class="btn lime small" href="{% url 'planner:deadline_create' %}">+ Дедлайн для группы</a>
   </div>
 </div>
 {% for name, items in groups %}

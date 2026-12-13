@@ -15,13 +15,14 @@ from django.views.decorators.http import require_POST
 from accounts.models import Profile
 
 from . import access, services
+from .decorators import cabinet_required
 from .forms import AttachmentForm, CommentForm, SubjectForm
 from .models import Attachment, Comment, Completion, Deadline, Notification, StudyGroup
 
 # ---------- файлы к дедлайну ----------
 
 
-@login_required
+@cabinet_required
 @require_POST
 def attachment_upload(request, pk):
     deadline = get_object_or_404(access.visible_deadlines(request.user), pk=pk)
@@ -47,7 +48,7 @@ def attachment_download(request, pk):
     return FileResponse(att.file.open('rb'), as_attachment=True, filename=att.original_name)
 
 
-@login_required
+@cabinet_required
 @require_POST
 def attachment_delete(request, pk):
     att = get_object_or_404(Attachment.objects.select_related('deadline__subject'), pk=pk)
@@ -64,7 +65,7 @@ def attachment_delete(request, pk):
 # ---------- вопросы к дедлайну ----------
 
 
-@login_required
+@cabinet_required
 @require_POST
 def comment_add(request, pk):
     deadline = get_object_or_404(access.visible_deadlines(request.user), pk=pk)
@@ -79,7 +80,7 @@ def comment_add(request, pk):
     return redirect(f'/deadlines/{pk}/#comments')
 
 
-@login_required
+@cabinet_required
 @require_POST
 def comment_delete(request, pk):
     comment = get_object_or_404(Comment.objects.select_related('deadline__subject'), pk=pk)
@@ -95,13 +96,13 @@ def comment_delete(request, pk):
 # ---------- уведомления ----------
 
 
-@login_required
+@cabinet_required
 def notification_list(request):
     items = request.user.notifications.all()[:50]
     return render(request, 'planner/notifications.html', {'items': items})
 
 
-@login_required
+@cabinet_required
 def notification_open(request, pk):
     n = get_object_or_404(Notification, pk=pk, user=request.user)
     n.is_read = True
@@ -110,7 +111,7 @@ def notification_open(request, pk):
     return redirect(n.link if n.link.startswith('/') and not n.link.startswith('//') else 'planner:notification_list')
 
 
-@login_required
+@cabinet_required
 @require_POST
 def notification_read_all(request):
     request.user.notifications.filter(is_read=False).update(is_read=True)
@@ -120,7 +121,7 @@ def notification_read_all(request):
 # ---------- группа ----------
 
 
-@login_required
+@cabinet_required
 def group_page(request):
     group = request.user.profile.group
     if group is None:
@@ -140,7 +141,7 @@ def _require_headman(request):
     return request.user.profile.group
 
 
-@login_required
+@cabinet_required
 @require_POST
 def group_new_code(request):
     group = _require_headman(request)
@@ -154,7 +155,7 @@ def group_new_code(request):
     return redirect('planner:group')
 
 
-@login_required
+@cabinet_required
 @require_POST
 def group_remove_member(request, pk):
     group = _require_headman(request)
@@ -168,7 +169,7 @@ def group_remove_member(request, pk):
     return redirect('planner:group')
 
 
-@login_required
+@cabinet_required
 def subject_create(request):
     group = _require_headman(request)
     form = SubjectForm(request.POST or None, group=group)
@@ -185,7 +186,7 @@ MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май'
           'Ноябрь', 'Декабрь']
 
 
-@login_required
+@cabinet_required
 def calendar_month(request):
     today = timezone.localdate()
     try:
@@ -224,7 +225,7 @@ def _ics_response(user, filename):
     return resp
 
 
-@login_required
+@cabinet_required
 def calendar_ics(request):
     return _ics_response(request.user, 'focusstudy.ics')
 
@@ -237,7 +238,7 @@ def calendar_feed(request, token):
     return _ics_response(profile.user, 'focusstudy.ics')
 
 
-@login_required
+@cabinet_required
 @require_POST
 def calendar_feed_reset(request):
     import uuid
@@ -251,7 +252,7 @@ def calendar_feed_reset(request):
 # ---------- статистика ----------
 
 
-@login_required
+@cabinet_required
 def stats(request):
     if not request.user.profile.can_publish and not request.user.is_superuser:
         raise PermissionDenied('Статистика доступна старосте и преподавателю.')

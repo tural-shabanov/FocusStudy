@@ -1,10 +1,8 @@
 from datetime import datetime, time, timedelta
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, ProtectedError
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -12,7 +10,8 @@ from django.views.decorators.http import require_POST
 from accounts.models import Profile
 
 from . import access, services
-from .forms import AttachmentForm, CommentForm, DeadlineForm, PersonalTaskForm
+from .decorators import cabinet_required
+from .forms import AttachmentForm, CommentForm, DeadlineForm
 from .models import Completion, Deadline, Subject
 
 
@@ -29,19 +28,16 @@ def bucket(due, now):
     return 'Позже'
 
 
-@login_required
+@cabinet_required
 def dashboard(request):
+    """Главная кабинета: цифры по группе за неделю и за семестр."""
     user, now = request.user, timezone.now()
-    is_student = access.role(user) in (Profile.Role.STUDENT, Profile.Role.HEADMAN)
-    deadlines = list(access.visible_deadlines(user).filter(due_at__gte=now - timedelta(days=14)))
-    done_ids = set(Completion.objects.filter(student=user).values_list('deadline_id', flat=True))
-    week = [d for d in deadlines if now <= d.due_at < now + timedelta(days=7)]
-    week_done = [d for d in week if d.id in done_ids]
-    overdue = [d for d in deadlines if is_student and d.due_at < now and d.id not in done_ids]
-    active_tasks = access.own_tasks(user).filter(is_done=False).count()
-
-    # Лента из 7 дней с цветными точками сдач, как на главной в макете
     today = timezone.localdate(now)
+    visible = access.visible_deadlines(user)
+    deadlines = list(visible.filter(due_at__gte=now - timedelta(days=14)))
+    week = [d for d in deadlines if now <= d.due_at < now + timedelta(days=7)]
+
+    # Лента из 7 дней с цветными точками сроков, как на главной в макете
     names = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
     strip = []
     for i in range(7):
@@ -49,64 +45,44 @@ def dashboard(request):
         colors = [d.subject.color for d in deadlines if timezone.localdate(d.due_at) == day][:3]
         strip.append({'wd': names[day.weekday()], 'dn': day.day, 'today': i == 0, 'dots': colors})
 
-    order = ['Просрочено', 'Сегодня', 'На неделе', 'Позже', 'Без срока']
+    # Ближайшие сроки группы
+    order = ['Сегодня', 'На неделе', 'Позже']
     groups = {k: [] for k in order}
     for d in deadlines:
-        if is_student and d.id in done_ids:
-            continue
-        if not is_student and d.due_at < now:
-            continue
-        groups[bucket(d.due_at, now)].append({'kind': 'group', 'obj': d})
-    for t in access.own_tasks(user).filter(is_done=False):
-        groups[bucket(t.due_at, now)].append({'kind': 'task', 'obj': t})
-    for items in groups.values():
-        items.sort(key=lambda i: (i['obj'].due_at is None, i['obj'].due_at or now))
+        if d.due_at >= now:
+            groups[bucket(d.due_at, now)].append({'kind': 'group', 'obj': d})
 
-    context = {
+    # Сколько сдач ждали и сколько получили: по числу студентов в группе каждого дедлайна
+    start, period = services.semester_bounds(today)
+    members = dict(Profile.objects.exclude(role=Profile.Role.TEACHER).filter(group__isnull=False)
+                   .values('group').annotate(n=Count('id')).values_list('group', 'n'))
+    expected = sum(members.get(d.group_id, 0) for d in week)
+    got = Completion.objects.filter(deadline__in=[d.id for d in week]).count()
+    past = list(visible.filter(due_at__lt=now, due_at__gte=timezone.make_aware(datetime.combine(start, time.min))))
+    past_expected = sum(members.get(d.group_id, 0) for d in past)
+    group_ids = set(visible.values_list('group_id', flat=True))
+
+    # Тепловая карта сдач всей группы за семестр
+    days = services.daily_completions(Completion.objects.filter(deadline__in=visible), start, today)
+    return render(request, 'planner/dashboard.html', {
         'week_total': len(week),
-        'week_done': len(week_done),
-        'progress': round(len(week_done) / len(week) * 100) if week else 0,
-        'overdue': len(overdue),
-        'active_tasks': active_tasks,
-        'segments': [i < len(week_done) for i in range(len(week))] or [False] * 4,
+        'week_got': got, 'week_expected': expected,
+        'progress': round(got / expected * 100) if expected else 0,
+        'students': sum(members.get(g, 0) for g in group_ids),
+        'groups_count': len(group_ids),
+        'missed': max(0, past_expected - Completion.objects.filter(deadline__in=past).count()),
         'strip': strip,
         'groups': [(k, v) for k, v in groups.items() if v],
-        'is_student': is_student,
+        'can_mark': access.role(user) == Profile.Role.HEADMAN,
         'now': now,
-    }
-    start, period = services.semester_bounds(today)
-    visible = access.visible_deadlines(user)
-    if user.profile.can_publish:
-        # Кабинет старосты и преподавателя: цифры по группе, а не по себе
-        members = dict(Profile.objects.exclude(role=Profile.Role.TEACHER).filter(group__isnull=False)
-                       .values('group').annotate(n=Count('id')).values_list('group', 'n'))
-        expected = sum(members.get(d.group_id, 0) for d in week)
-        got = Completion.objects.filter(deadline__in=[d.id for d in week]).count()
-        past = list(visible.filter(due_at__lt=now, due_at__gte=timezone.make_aware(
-            datetime.combine(start, time.min))))
-        past_expected = sum(members.get(d.group_id, 0) for d in past)
-        group_ids = set(visible.values_list('group_id', flat=True))
-        context.update({
-            'cabinet': True,
-            'week_got': got, 'week_expected': expected,
-            'progress': round(got / expected * 100) if expected else 0,
-            'students': sum(members.get(g, 0) for g in group_ids),
-            'groups_count': len(group_ids),
-            'missed': max(0, past_expected - Completion.objects.filter(deadline__in=past).count()),
-        })
-        comps = Completion.objects.filter(deadline__in=visible)
-    else:
-        comps = Completion.objects.filter(student=user)
-    # Тепловая карта сдач за семестр: у студента свои, в кабинете сдачи всей группы
-    days = services.daily_completions(comps, start, today)
-    context['heat'] = {'days': [{'date': d['date'], 'count': d['count']} for d in days], 'period': period}
-    context['rhythm'] = services.rhythm(days)
-    return render(request, 'planner/dashboard.html', context)
+        'heat': {'days': [{'date': d['date'], 'count': d['count']} for d in days], 'period': period},
+        'rhythm': services.rhythm(days),
+    })
 
 
 # ---------- дедлайны группы ----------
 
-@login_required
+@cabinet_required
 def deadline_list(request):
     qs = access.search(access.visible_deadlines(request.user), request.GET.get('q', '').strip())
     subject_id = request.GET.get('subject')
@@ -123,7 +99,7 @@ def deadline_list(request):
     })
 
 
-@login_required
+@cabinet_required
 def deadline_detail(request, pk):
     deadline = get_object_or_404(access.visible_deadlines(request.user), pk=pk)
     can_edit = access.can_edit_deadline(request.user, deadline)
@@ -147,7 +123,7 @@ def deadline_detail(request, pk):
     return render(request, 'planner/deadline_detail.html', context)
 
 
-@login_required
+@cabinet_required
 def deadline_create(request):
     if not request.user.profile.can_publish:
         raise PermissionDenied('Публиковать дедлайны могут только староста и преподаватель.')
@@ -160,7 +136,7 @@ def deadline_create(request):
     return render(request, 'planner/form.html', {'form': form, 'title': 'Новый дедлайн группы'})
 
 
-@login_required
+@cabinet_required
 def deadline_update(request, pk):
     deadline = get_object_or_404(access.visible_deadlines(request.user), pk=pk)
     if not access.can_edit_deadline(request.user, deadline):
@@ -175,7 +151,7 @@ def deadline_update(request, pk):
     return render(request, 'planner/form.html', {'form': form, 'title': 'Изменить дедлайн'})
 
 
-@login_required
+@cabinet_required
 def deadline_delete(request, pk):
     deadline = get_object_or_404(access.visible_deadlines(request.user), pk=pk)
     if not access.can_edit_deadline(request.user, deadline):
@@ -191,7 +167,7 @@ def deadline_delete(request, pk):
     return render(request, 'planner/confirm_delete.html', {'obj': deadline, 'kind': 'дедлайн'})
 
 
-@login_required
+@cabinet_required
 @require_POST
 def deadline_toggle(request, pk):
     deadline = get_object_or_404(access.visible_deadlines(request.user), pk=pk)
@@ -207,66 +183,9 @@ def deadline_toggle(request, pk):
     return redirect(request.POST.get('next') or 'planner:dashboard')
 
 
-# ---------- личные задачи ----------
-
-@login_required
-def task_list(request):
-    tasks = access.search(access.own_tasks(request.user), request.GET.get('q', '').strip())
-    return render(request, 'planner/task_list.html', {'tasks': tasks, 'q': request.GET.get('q', '')})
-
-
-def _own_task(request, pk):
-    task = access.own_tasks(request.user).filter(pk=pk).first()
-    if task is None:
-        raise Http404('Задача не найдена.')
-    return task
-
-
-@login_required
-def task_create(request):
-    form = PersonalTaskForm(request.POST or None, user=request.user)
-    if request.method == 'POST' and form.is_valid():
-        task = form.save(commit=False)
-        task.owner = request.user
-        task.save()
-        messages.success(request, f'Задача «{task.title}» создана.')
-        return redirect('planner:task_list')
-    return render(request, 'planner/form.html', {'form': form, 'title': 'Новая личная задача'})
-
-
-@login_required
-def task_update(request, pk):
-    task = _own_task(request, pk)
-    form = PersonalTaskForm(request.POST or None, instance=task, user=request.user)
-    if request.method == 'POST' and form.is_valid():
-        form.save()
-        messages.success(request, 'Изменения сохранены.')
-        return redirect('planner:task_list')
-    return render(request, 'planner/form.html', {'form': form, 'title': 'Изменить задачу'})
-
-
-@login_required
-def task_delete(request, pk):
-    task = _own_task(request, pk)
-    if request.method == 'POST':
-        task.delete()
-        messages.success(request, 'Задача удалена.')
-        return redirect('planner:task_list')
-    return render(request, 'planner/confirm_delete.html', {'obj': task, 'kind': 'задачу'})
-
-
-@login_required
-@require_POST
-def task_toggle(request, pk):
-    task = _own_task(request, pk)
-    task.is_done = not task.is_done
-    task.save(update_fields=['is_done'])
-    return redirect(request.POST.get('next') or 'planner:task_list')
-
-
 # ---------- предметы ----------
 
-@login_required
+@cabinet_required
 def subject_delete(request, pk):
     if not access.can_manage_subjects(request.user):
         raise PermissionDenied('Удалять предметы может только староста.')
